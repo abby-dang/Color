@@ -1,9 +1,13 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import NavMenu from '../../components/NavMenu';
 import './css/Dashboard.css'
-function Dashboard({shopId}) {
+import {useAuth} from '../../context/useAuth';
+function Dashboard() {
     const navigate = useNavigate()
+    //The shop id comes from the URL (/dashboard/:shopId), as a string
+    const {shopId} = useParams()
+    const {shopsOwned} = useAuth()
 
     function handleGoBack() {
         navigate(-1)
@@ -11,7 +15,7 @@ function Dashboard({shopId}) {
 
     return(
         <div className="dashboard">
-            <NavMenu onBack={handleGoBack}/>
+            <NavMenu onBack={handleGoBack} shops={shopsOwned} currShop={shopId} onShopChange={(shopId) => navigate(`/dashboard/${shopId}`)} />
             <div className="dashboard__content">
 
             </div>

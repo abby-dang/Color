@@ -38,7 +38,8 @@ const MENU_ITEMS = [
     },
 ]
 
-function NavMenu({onBack}) {
+//shops: [{shop_id, name}, ...], currShop: the open shop's id, onShopChange(shopId): called when another salon is picked
+function NavMenu({onBack, shops = [], currShop, onShopChange}) {
     const [selected, setSelected] = useState('Today')
 
     return(
@@ -50,8 +51,16 @@ function NavMenu({onBack}) {
 
             <label className="nav-menu__salon">
                 <span className="nav-menu__salon-label">Salon</span>
-                <select className="nav-menu__salon-select">
-                    <option>Shop</option>
+                <select
+                    className="nav-menu__salon-select"
+                    value={currShop ?? ''}
+                    onChange={(e) => onShopChange?.(e.target.value)}
+                >
+                    {shops.map((shop) => (
+                        <option key={shop.shop_id} value={String(shop.shop_id)}>
+                            {shop.name}
+                        </option>
+                    ))}
                 </select>
                 <svg className="nav-menu__salon-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
