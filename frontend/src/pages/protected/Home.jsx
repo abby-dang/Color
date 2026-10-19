@@ -3,50 +3,38 @@ import {useAuth} from '../../context/useAuth'
 import {getTimePeriod, toLocalDateString} from '../../utils/date'
 import ShopCard from '../../components/ShopCard'
 import WorkCard from '../../components/WorkCard'
-import {getShopsOwned, getTechAttendanceCount} from '../../api/shopApi'
-import {getTechShops} from '../../api/techApi'
+import {getTechAttendanceCount} from '../../api/shopApi'
 import {fetchTodayAppointments} from '../../api/appointmentApi'
 import {useState, useEffect} from 'react'
 import {useNavigate} from 'react-router-dom'
 import './css/Home.css'
 function Home() {
     const navigate = useNavigate()
-    const { user } = useAuth()
+    const { user, shopsOwned, shopsWorkedAt, shopsLoading } = useAuth()
     const firstName = user?.firstName ? user.firstName : "";
     const timePeriod = getTimePeriod(new Date());
     const [error, setError] = useState(null)
-    const [shopsOwned, setShopsOwned] = useState([])
-    const [shopsWorkedAt, setShopsWorkedAt] = useState([])
+    //shopsOwned from AuthContext plus today's appointments and techs clocked in, for the ShopCards
+    const [ownedCards, setOwnedCards] = useState([])
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        if(!user) return
+        //AuthContext loads the shop lists; wait for them before adding today's details
+        if (shopsLoading) return
         const today = toLocalDateString(new Date())
 
-        //Attach each shop's appointments for today before storing the shops
-        getShopsOwned(user.id)
-            .then((shops) => Promise.all(
-                shops.map((shop) =>
-                    fetchTodayAppointments(shop.shop_id, today)
-                        .then((appointments) => ({ ...shop, appointments }))
-                    
-                    )
-            ))
-            .then((shops) => Promise.all(
-                shops.map((shop) =>
-                    getTechAttendanceCount(shop.shop_id, today, shop.close_t)
-                        .then((techs_clocked_in) => ({ ...shop, techs_clocked_in }))
-                )
-            ))
-            .then(setShopsOwned)
+        Promise.all(
+            shopsOwned.map((shop) =>
+                Promise.all([
+                    fetchTodayAppointments(shop.shop_id, today),
+                    getTechAttendanceCount(shop.shop_id, today, shop.close_t),
+                ]).then(([appointments, techs_clocked_in]) => ({ ...shop, appointments, techs_clocked_in }))
+            )
+        )
+            .then(setOwnedCards)
             .catch((err) => setError(err.message))
             .finally(() => setLoading(false))
-        
-       getTechShops()
-            .then(setShopsWorkedAt)
-            .catch((err) => setError(err.message))
-            .finally(() => setLoading(false))
-    }, [user])
+    }, [shopsOwned, shopsLoading])
 
     const handleOpenDashboard = async (shopId) => {
         navigate(`/dashboard/${shopId}`);
@@ -67,7 +55,7 @@ function Home() {
                         </div>
                     ) : (
                         <div className="home-shops">
-                            {shopsOwned.map((shop) => (
+                            {ownedCards.map((shop) => (
                                 <ShopCard
                                     key={shop.shop_id}
                                     shop = {shop}
