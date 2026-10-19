@@ -1,6 +1,6 @@
 import './css/ShopCard.css'
 import {convertTimeToRegularFormat} from '../utils/date'
-export const ShopCard = ({shop}) => {
+export const ShopCard = ({shop, onOpenDashboard}) => {
 
     return(
         <div className="shop-card">
@@ -21,7 +21,9 @@ export const ShopCard = ({shop}) => {
                 </div>
             </div>
             <div className="shop-card__buttons">
-                <button className="shop-card__button">Open dashboard</button>
+                <button className="shop-card__button" onClick={() => onOpenDashboard(shop.shop_id)}>
+                    Open dashboard
+                </button>
                 <button className="shop-card__button">Open for staff</button>
             </div>
         </div>

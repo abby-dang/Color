@@ -7,8 +7,10 @@ import {getShopsOwned, getTechAttendanceCount} from '../../api/shopApi'
 import {getTechShops} from '../../api/techApi'
 import {fetchTodayAppointments} from '../../api/appointmentApi'
 import {useState, useEffect} from 'react'
+import {useNavigate} from 'react-router-dom'
 import './css/Home.css'
 function Home() {
+    const navigate = useNavigate()
     const { user } = useAuth()
     const firstName = user?.firstName ? user.firstName : "";
     const timePeriod = getTimePeriod(new Date());
@@ -46,6 +48,9 @@ function Home() {
             .finally(() => setLoading(false))
     }, [user])
 
+    const handleOpenDashboard = async (shopId) => {
+        navigate(`/dashboard/${shopId}`);
+    }
     return(
         <div className="home">
             <NavBar />
@@ -66,6 +71,7 @@ function Home() {
                                 <ShopCard
                                     key={shop.shop_id}
                                     shop = {shop}
+                                    onOpenDashboard = {handleOpenDashboard}
                                 />
                             ))}
                             <button type="button" className="home-add-salon">
