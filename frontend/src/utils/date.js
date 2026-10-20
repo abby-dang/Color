@@ -20,6 +20,11 @@ export const toLocalDateString = (date) => {
     return `${year}-${month}-${day}`;
 };
 
+//Formats a date as "Friday, October 10"
+export const toLongDateString = (date) => {
+    return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+};
+
 export const convertTimeToRegularFormat = (timeString) => {
     const [hours, minutes] = timeString.split(':').map(Number);
     const period = hours >= 12 ? 'PM' : 'AM';

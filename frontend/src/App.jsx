@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Home from './pages/protected/Home'
 import Dashboard from './pages/protected/Dashboard'
+import NewAppointment from './pages/protected/NewAppointment'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import heroImg from './assets/hero.png'
@@ -25,6 +26,7 @@ function App() {
         {/* Protected */}
         <Route path="/home" element={<Home />} />
         <Route path="/dashboard/:shopId" element={<Dashboard />} />
+        <Route path="/dashboard/:shopId/new-appointment" element={<NewAppointment />} />
       </Routes>
     </BrowserRouter>
     // <>

@@ -1,0 +1,490 @@
+/* Matches the NTMS Dashboards NewAppointment design */
+.new-appointment {
+    display: flex;
+    flex-direction: row;
+    min-height: 100vh;
+    background-color: var(--color-ground);
+}
+
+.new-appointment__content {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 32px clamp(16px, 3vw, 40px) 48px;
+    color: var(--color-ink);
+    font-family: var(--font-body);
+}
+
+/* Back link, title and subtitle */
+.new-appointment__header {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    max-width: 760px;
+}
+
+.new-appointment__back {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--color-muted);
+    font-family: var(--font-body);
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.new-appointment__back:hover {
+    color: var(--color-ink);
+}
+
+.new-appointment__header h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 34px;
+    letter-spacing: -0.02em;
+}
+
+.new-appointment__header p {
+    margin: 0;
+    font-size: 15px;
+    color: var(--color-muted);
+}
+
+/* White card holding every section */
+.new-appointment__form {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 760px;
+    box-sizing: border-box;
+    border: 1px solid var(--color-line-soft);
+    border-radius: 14px;
+    background-color: var(--color-surface);
+}
+
+.new-appointment__section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px 28px;
+    border-bottom: 1px solid var(--color-tint);
+}
+
+.new-appointment__section:last-of-type {
+    border-bottom: none;
+}
+
+.new-appointment__heading {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+.new-appointment__heading-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.new-appointment__count {
+    font-size: 14px;
+    color: var(--color-muted);
+}
+
+/* Label with its input, select or textarea underneath */
+.new-appointment__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.new-appointment__optional {
+    font-weight: 400;
+    color: var(--color-muted);
+}
+
+.new-appointment__field input,
+.new-appointment__field select,
+.new-appointment__field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--field-height);
+    padding: 0 14px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 400;
+}
+
+.new-appointment__field select {
+    padding: 0 12px;
+    cursor: pointer;
+}
+
+.new-appointment__field textarea {
+    min-height: 104px;
+    padding: 12px 14px;
+    line-height: 1.45;
+    resize: vertical;
+}
+
+.new-appointment__field input::placeholder,
+.new-appointment__field textarea::placeholder {
+    color: var(--color-faint);
+}
+
+.new-appointment__field input:focus,
+.new-appointment__field select:focus,
+.new-appointment__field textarea:focus {
+    outline: 2px solid var(--color-plum);
+    outline-offset: 1px;
+}
+
+/* Smaller label for the tech dropdown in a service row */
+.new-appointment__field--small {
+    gap: 4px;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.new-appointment__field--small select {
+    min-height: 44px;
+    padding: 0 10px;
+}
+
+/* Two fields side by side, stacking on narrow screens */
+.new-appointment__pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+/* Service dropdown + Add button */
+.new-appointment__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.new-appointment__add .new-appointment__field {
+    flex: 1 1 260px;
+}
+
+/* Added services, each with a tech dropdown */
+.new-appointment__services {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--color-line-soft);
+    border-radius: 12px;
+}
+
+/* Hide the box until a service is added */
+.new-appointment__services:empty {
+    display: none;
+}
+
+.new-appointment__service {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--color-tint);
+}
+
+.new-appointment__service:last-child {
+    border-bottom: none;
+}
+
+.new-appointment__service-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.new-appointment__service-info strong {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.new-appointment__service-info span {
+    font-size: 14px;
+    color: var(--color-muted);
+}
+
+.new-appointment__service .new-appointment__field {
+    flex: 1 1 220px;
+}
+
+.new-appointment__remove {
+    flex: none;
+    align-self: flex-end;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius);
+    background-color: var(--color-surface);
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.new-appointment__remove:hover {
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger);
+}
+
+.new-appointment__empty {
+    margin: 0;
+    padding: 16px;
+    border: 1.5px dashed var(--color-line);
+    border-radius: 12px;
+    font-size: 15px;
+    text-align: center;
+    color: var(--color-muted);
+}
+
+.new-appointment__hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+/* Cancel and Create, plus what's still missing on the left */
+.new-appointment__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 28px 24px;
+    border-top: 1px solid var(--color-tint);
+}
+
+.new-appointment__missing {
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.new-appointment__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.new-appointment__button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 20px;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.new-appointment__button--primary {
+    background-color: var(--color-accent);
+    color: #FFFFFF;
+}
+
+.new-appointment__button--primary:hover {
+    background-color: var(--color-accent-hover);
+}
+
+.new-appointment__button--dark {
+    flex: none;
+    background-color: var(--color-plum);
+    color: var(--color-plum-text);
+}
+
+.new-appointment__button--secondary {
+    padding: 0 18px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+}
+
+.new-appointment__button--secondary:hover {
+    background-color: var(--color-tint);
+}
+
+/* Greyed out until the form is ready (name, phone, date, time, a service) */
+.new-appointment__button:disabled {
+    background-color: var(--color-tint);
+    color: var(--color-muted);
+    border-color: transparent;
+    cursor: not-allowed;
+}
+
+/* Date picker (react-datepicker). The wrapper is inline-block by default, so stretch it like the other fields */
+.new-appointment__date,
+.new-appointment__date .react-datepicker__input-container {
+    display: block;
+    width: 100%;
+}
+
+.new-appointment__date input {
+    cursor: pointer;
+}
+
+/* Calendar popup, themed with the app's tokens */
+.new-appointment__calendar.react-datepicker {
+    border: 1px solid var(--color-line-soft);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(42, 26, 47, 0.16);
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--color-ink);
+    overflow: hidden;
+}
+
+.new-appointment__calendar .react-datepicker__header {
+    padding-top: 12px;
+    border-bottom: 1px solid var(--color-tint);
+    background-color: var(--color-ground);
+}
+
+.new-appointment__calendar .react-datepicker__current-month {
+    margin-bottom: 8px;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-ink);
+}
+
+.new-appointment__calendar .react-datepicker__navigation {
+    top: 10px;
+}
+
+.new-appointment__calendar .react-datepicker__navigation-icon::before {
+    border-color: var(--color-muted);
+}
+
+.new-appointment__calendar .react-datepicker__day-name {
+    color: var(--color-muted);
+    font-weight: 600;
+}
+
+/* Bigger days so they're easy to tap on the front-desk tablet */
+.new-appointment__calendar .react-datepicker__day-name,
+.new-appointment__calendar .react-datepicker__day {
+    width: 36px;
+    line-height: 36px;
+    margin: 2px;
+}
+
+.new-appointment__calendar .react-datepicker__day {
+    border-radius: 8px;
+    color: var(--color-ink);
+}
+
+.new-appointment__calendar .react-datepicker__day:hover {
+    border-radius: 8px;
+    background-color: var(--color-tint);
+}
+
+.new-appointment__calendar .react-datepicker__day--today {
+    font-weight: 700;
+    color: var(--color-accent);
+}
+
+.new-appointment__calendar .react-datepicker__day--keyboard-selected {
+    background-color: var(--color-tint);
+    color: var(--color-ink);
+}
+
+.new-appointment__calendar .react-datepicker__day--selected,
+.new-appointment__calendar .react-datepicker__day--selected:hover {
+    background-color: var(--color-accent);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.new-appointment__calendar .react-datepicker__day--disabled,
+.new-appointment__calendar .react-datepicker__day--disabled:hover {
+    background-color: transparent;
+    color: var(--color-line);
+    cursor: not-allowed;
+}
+
+.new-appointment__calendar .react-datepicker__day--outside-month {
+    color: var(--color-faint);
+}
+
+/* Hide the little arrow pointing at the input */
+.react-datepicker-popper .react-datepicker__triangle {
+    display: none;
+}
+
+/* Time scroller (react-datepicker with showTimeSelectOnly) */
+.new-appointment__calendar .react-datepicker__time-container {
+    width: 140px;
+    border-left: none;
+}
+
+.new-appointment__calendar .react-datepicker-time__header {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-ink);
+}
+
+.new-appointment__calendar .react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box {
+    width: 100%;
+}
+
+.new-appointment__calendar .react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box ul.react-datepicker__time-list {
+    height: 240px;
+}
+
+/* Taller rows so times are easy to tap */
+.new-appointment__calendar .react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box ul.react-datepicker__time-list li.react-datepicker__time-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 12px;
+    font-size: 15px;
+    color: var(--color-ink);
+}
+
+.new-appointment__calendar .react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box ul.react-datepicker__time-list li.react-datepicker__time-list-item:hover {
+    background-color: var(--color-tint);
+}
+
+.new-appointment__calendar .react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box ul.react-datepicker__time-list li.react-datepicker__time-list-item--selected,
+.new-appointment__calendar .react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box ul.react-datepicker__time-list li.react-datepicker__time-list-item--selected:hover {
+    background-color: var(--color-accent);
+    color: #FFFFFF;
+    font-weight: 600;
+}

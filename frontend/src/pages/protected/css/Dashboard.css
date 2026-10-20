@@ -20,3 +20,71 @@
      color: var(--color-ink);
      font-family: var(--font-body);
  }
+/* Date, title and action buttons at the top of the page (ShopToday design) */
+.dashboard__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.dashboard__title {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dashboard__date {
+    margin: 0;
+    font-size: 15px;
+    color: var(--color-muted);
+}
+
+.dashboard__title h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 34px;
+    letter-spacing: -0.02em;
+}
+
+.dashboard__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.dashboard__button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 16px;
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.dashboard__button--secondary {
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+}
+
+.dashboard__button--secondary:hover {
+    background-color: var(--color-tint);
+}
+
+.dashboard__button--primary {
+    padding: 0 18px;
+    border: none;
+    background-color: var(--color-accent);
+    color: #FFFFFF;
+}
+
+.dashboard__button--primary:hover {
+    background-color: var(--color-accent-hover);
+}

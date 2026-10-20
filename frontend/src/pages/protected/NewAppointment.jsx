@@ -1,0 +1,180 @@
+import {useAuth} from '../../context/useAuth';
+import { useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react';
+import NavMenu from '../../components/NavMenu';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
+import './css/NewAppointment.css'
+
+function NewAppointment() {
+    const navigate = useNavigate()
+    const {shopId} = useParams()
+    const {shopsOwned} = useAuth()
+    const [fields, setFields] = useState({
+        clientName: '',
+        clientPhone: '',
+        clientEmail: '',
+        //A Date object from the date picker (null until one is picked)
+        clientDate: null,
+        //A Date object from the time scroller; only its hours and minutes are used (null until one is picked)
+        clientTime: null,
+        services: [],
+        notes: ''
+    })
+    
+    function handleAllSalons() {
+        navigate(`/home`)
+    }
+
+    function handleBack() {
+        navigate(-1)
+    }
+    return(
+        <div className="new-appointment">
+            <NavMenu onBack={handleAllSalons} shops={shopsOwned} currShop={shopId} onShopChange={(shopId) => navigate(`/dashboard/${shopId}`)} />
+            <div className="new-appointment__content">
+                <div className="new-appointment__header">
+                    <button type="button" className="new-appointment__back" onClick={handleBack}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M15 6l-6 6 6 6" />
+                        </svg>
+                        Back to Today
+                    </button>
+                    <h1>New appointment</h1>
+                    <p>Book a client at this salon.</p>
+                </div>
+
+                <form className="new-appointment__form">
+                    <section className="new-appointment__section" aria-labelledby="na-client">
+                        <h2 id="na-client" className="new-appointment__heading">Client</h2>
+                        <label className="new-appointment__field">
+                            Name
+                            <input type="text" value = {fields.clientName} onChange={(e) => setFields({...fields, clientName: e.target.value})} name="name" autoComplete="name" placeholder="First and last name" required />
+                        </label>
+                        <div className="new-appointment__pair">
+                            <label className="new-appointment__field">
+                                Phone
+                                <input type="tel" value = {fields.clientPhone} onChange={(e) => setFields({...fields, clientPhone: e.target.value})} name="phone" autoComplete="tel" placeholder="(555) 000-0000" required />
+                            </label>
+                            <label className="new-appointment__field">
+                                <span>Email <span className="new-appointment__optional">(optional)</span></span>
+                                <input type="email" value = {fields.clientEmail} onChange={(e) => setFields({...fields, clientEmail: e.target.value})} name="email" autoComplete="email" placeholder="name@example.com" />
+                            </label>
+                        </div>
+                    </section>
+
+                    <section className="new-appointment__section" aria-labelledby="na-when">
+                        <h2 id="na-when" className="new-appointment__heading">When</h2>
+                        <div className="new-appointment__pair">
+                            <label className="new-appointment__field">
+                                Date
+                                <DatePicker
+                                    selected={fields.clientDate}
+                                    onChange={(date) => setFields({...fields, clientDate: date})}
+                                    name="date"
+                                    dateFormat="EEEE, MMMM d"
+                                    placeholderText="Pick a date"
+                                    minDate={new Date()}
+                                    calendarClassName="new-appointment__calendar"
+                                    wrapperClassName="new-appointment__date"
+                                    autoComplete="off"
+                                    required
+                                />
+                            </label>
+                            <label className="new-appointment__field">
+                                Time
+                                <DatePicker
+                                    selected={fields.clientTime}
+                                    onChange={(time) => setFields({...fields, clientTime: time})}
+                                    name="time"
+                                    showTimeSelect
+                                    showTimeSelectOnly
+                                    timeIntervals={15}
+                                    timeCaption="Time"
+                                    dateFormat="h:mm aa"
+                                    placeholderText="Pick a time"
+                                    calendarClassName="new-appointment__calendar"
+                                    wrapperClassName="new-appointment__date"
+                                    autoComplete="off"
+                                    required
+                                />
+                            </label>
+                        </div>
+                    </section>
+
+                    <section className="new-appointment__section" aria-labelledby="na-services">
+                        <div className="new-appointment__heading-row">
+                            <h2 id="na-services" className="new-appointment__heading">Services and techs</h2>
+                            <span className="new-appointment__count"></span>
+                        </div>
+
+                        <div className="new-appointment__add">
+                            <label className="new-appointment__field">
+                                Add a service
+                                <select name="service" defaultValue="">
+                                    <option value="">Choose a service</option>
+                                </select>
+                            </label>
+                            <button type="button" className="new-appointment__button new-appointment__button--dark">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                    <path d="M12 5v14M5 12h14" />
+                                </svg>
+                                Add
+                            </button>
+                        </div>
+
+                        <ul className="new-appointment__services">
+                            {/* One row per added service:
+                            <li className="new-appointment__service">
+                                <span className="new-appointment__service-info">
+                                    <strong>Gel manicure</strong>
+                                    <span>45 min</span>
+                                </span>
+                                <label className="new-appointment__field new-appointment__field--small">
+                                    Tech
+                                    <select name="tech">
+                                        <option value="">Next available (queue)</option>
+                                    </select>
+                                </label>
+                                <button type="button" className="new-appointment__remove" aria-label="Remove Gel manicure">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                                    </svg>
+                                </button>
+                            </li>
+                            */}
+                        </ul>
+                        <p className="new-appointment__empty">No services yet. Add at least one to book the appointment.</p>
+                        <p className="new-appointment__hint">
+                            Only techs with the right skill are listed. Leave a service on Next available and it's assigned from the queue when the client arrives.
+                        </p>
+                    </section>
+
+                    <section className="new-appointment__section" aria-labelledby="na-notes">
+                        <h2 id="na-notes" className="new-appointment__heading">Notes</h2>
+                        <label className="new-appointment__field">
+                            <span>Notes for the techs <span className="new-appointment__optional">(optional)</span></span>
+                            <textarea name="notes" rows="4" placeholder="Shape, length, allergies, group details…" />
+                        </label>
+                    </section>
+
+                    <div className="new-appointment__footer">
+                        <span className="new-appointment__missing"></span>
+                        <div className="new-appointment__actions">
+                            <button type="button" className="new-appointment__button new-appointment__button--secondary" onClick={handleAllSalons}>
+                                Cancel
+                            </button>
+                            <button type="submit" className="new-appointment__button new-appointment__button--primary">
+                                Create appointment
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    )
+}
+export default NewAppointment;
