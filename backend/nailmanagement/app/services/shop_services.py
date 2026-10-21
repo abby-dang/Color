@@ -95,7 +95,7 @@ class Shop_Services:
             
             response = (
                 supabase.table("shop_services")
-                .select("name, description, price, duration")
+                .select("service_id, name, description, price, duration")
                 .eq("shop_id", shopID)
                 .execute()
             )

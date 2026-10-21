@@ -3,9 +3,15 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useState, useEffect } from 'react';
 import NavMenu from '../../components/NavMenu';
 import { searchClients } from '../../api/clientsApi';
+import { fetchShopServices } from '../../api/shopServicesApi';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import './css/NewAppointment.css'
+
+//duration comes from shop_services; show a number as minutes, anything else as it's stored
+function formatDuration(duration) {
+    return Number(duration) ? `${Number(duration)} min` : String(duration)
+}
 
 function NewAppointment() {
     const navigate = useNavigate()
@@ -20,6 +26,9 @@ function NewAppointment() {
         date: null,
         //A Date object from the time scroller; only its hours and minutes are used (null until one is picked)
         time: null,
+        //Services added to the appointment: { key, service_id, name, duration, tech_id }.
+        //key is unique per row because the same service can be added more than once (group bookings);
+        //tech_id null means "Next available (queue)"
         services: [],
         notes: '',
         //Set when an existing client is picked from the name search; null means a new client
@@ -29,6 +38,42 @@ function NewAppointment() {
     const [clientMatches, setClientMatches] = useState({ query: '', results: [], error: null })
     //True after "New client" is clicked, so the list stays closed until the name changes
     const [matchesDismissed, setMatchesDismissed] = useState(false)
+    //Everything the shop offers, for the "Add a service" dropdown
+    const [shopServices, setShopServices] = useState([])
+    const [servicesError, setServicesError] = useState(null)
+    //The service_id chosen in the dropdown, as a string ('' = nothing chosen)
+    const [pickedServiceId, setPickedServiceId] = useState('')
+
+    useEffect(() => {
+        fetchShopServices(shopId)
+            .then(setShopServices)
+            .catch((err) => setServicesError(err.message))
+    }, [shopId])
+
+    function handleAddService() {
+        const service = shopServices.find((s) => String(s.service_id) === pickedServiceId)
+        if (!service) return
+
+        setFields({
+            ...fields,
+            services: [...fields.services, {
+                key: crypto.randomUUID(),
+                service_id: service.service_id,
+                name: service.name,
+                duration: service.duration,
+                tech_id: null,
+            }],
+        })
+        setPickedServiceId('')
+    }
+
+    function handleRemoveService(key) {
+        setFields({...fields, services: fields.services.filter((s) => s.key !== key)})
+    }
+
+    const serviceCount = fields.services.length
+        ? `${fields.services.length} ${fields.services.length === 1 ? 'service' : 'services'}` 
+        : ''
 
     const nameQuery = `${fields.clientFirstName} ${fields.clientLastName}`.trim()
 
@@ -205,17 +250,22 @@ function NewAppointment() {
                     <section className="new-appointment__section" aria-labelledby="na-services">
                         <div className="new-appointment__heading-row">
                             <h2 id="na-services" className="new-appointment__heading">Services and techs</h2>
-                            <span className="new-appointment__count"></span>
+                            <span className="new-appointment__count">{serviceCount}</span>
                         </div>
 
                         <div className="new-appointment__add">
                             <label className="new-appointment__field">
                                 Add a service
-                                <select name="service" defaultValue="">
+                                <select name="service" value={pickedServiceId} onChange={(e) => setPickedServiceId(e.target.value)}>
                                     <option value="">Choose a service</option>
+                                    {shopServices.map((service) => (
+                                        <option key={service.service_id} value={service.service_id}>
+                                            {service.name}{service.duration ? ` · ${formatDuration(service.duration)}` : ''}
+                                        </option>
+                                    ))}
                                 </select>
                             </label>
-                            <button type="button" className="new-appointment__button new-appointment__button--dark">
+                            <button type="button" className="new-appointment__button new-appointment__button--dark" onClick={handleAddService} disabled={!pickedServiceId}>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                     strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                                     <path d="M12 5v14M5 12h14" />
@@ -224,29 +274,36 @@ function NewAppointment() {
                             </button>
                         </div>
 
+                        {servicesError && (
+                            <p className="new-appointment__matches-error" role="alert">Couldn't load this salon's services: {servicesError}</p>
+                        )}
+
                         <ul className="new-appointment__services">
-                            {/* One row per added service:
-                            <li className="new-appointment__service">
-                                <span className="new-appointment__service-info">
-                                    <strong>Gel manicure</strong>
-                                    <span>45 min</span>
-                                </span>
-                                <label className="new-appointment__field new-appointment__field--small">
-                                    Tech
-                                    <select name="tech">
-                                        <option value="">Next available (queue)</option>
-                                    </select>
-                                </label>
-                                <button type="button" className="new-appointment__remove" aria-label="Remove Gel manicure">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                                    </svg>
-                                </button>
-                            </li>
-                            */}
+                            {fields.services.map((service) => (
+                                <li key={service.key} className="new-appointment__service">
+                                    <span className="new-appointment__service-info">
+                                        <strong>{service.name}</strong>
+                                        {service.duration && <span>{formatDuration(service.duration)}</span>}
+                                    </span>
+                                    <label className="new-appointment__field new-appointment__field--small">
+                                        Tech
+                                        <select name="tech" defaultValue="">
+                                            <option value="">Next available (queue)</option>
+                                        </select>
+                                    </label>
+                                    <button type="button" className="new-appointment__remove" aria-label={`Remove ${service.name}`}
+                                        onClick={() => handleRemoveService(service.key)}>
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                                        </svg>
+                                    </button>
+                                </li>
+                            ))}
                         </ul>
-                        <p className="new-appointment__empty">No services yet. Add at least one to book the appointment.</p>
+                        {fields.services.length === 0 && (
+                            <p className="new-appointment__empty">No services yet. Add at least one to book the appointment.</p>
+                        )}
                         <p className="new-appointment__hint">
                             Only techs with the right skill are listed. Leave a service on Next available and it's assigned from the queue when the client arrives.
                         </p>
