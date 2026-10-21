@@ -7,7 +7,7 @@ import { fetchShopServices } from '../../api/shopServicesApi';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import './css/NewAppointment.css'
-
+import { createAppointment } from '../../api/appointmentApi';
 //duration comes from shop_services; show a number as minutes, anything else as it's stored
 function formatDuration(duration) {
     return Number(duration) ? `${Number(duration)} min` : String(duration)
@@ -18,6 +18,7 @@ function NewAppointment() {
     const {shopId} = useParams()
     const {shopsOwned} = useAuth()
     const [fields, setFields] = useState({
+        clientId: null,
         clientFirstName: '',
         clientLastName: '',
         clientPhone: '',
@@ -43,6 +44,7 @@ function NewAppointment() {
     const [servicesError, setServicesError] = useState(null)
     //The service_id chosen in the dropdown, as a string ('' = nothing chosen)
     const [pickedServiceId, setPickedServiceId] = useState('')
+    const [error, setError] = useState("")
 
     useEffect(() => {
         fetchShopServices(shopId)
@@ -50,6 +52,29 @@ function NewAppointment() {
             .catch((err) => setServicesError(err.message))
     }, [shopId])
 
+    function handleSubmit(e) {
+        e.preventDefault()
+        // Handle form submission logic here
+        if (fields.clientId === null && (!fields.clientFirstName || !fields.clientLastName)) {
+            //TODO: call create new client API first, then create the appointment with the new client_id
+            return
+        }
+        const appointment = {
+            client_id: fields.clientId,
+            date: fields.date?.toISOString().split('T')[0],
+            time: fields.time?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            services: fields.services.map((s) => ({ service_id: s.service_id, tech_id: s.tech_id })),
+            notes: fields.notes,
+        }
+        
+        createAppointment(shopId, appointment)
+            .then(() => {
+                // Handle successful appointment creation
+            })
+            .catch((err) => {
+                setError(err.message)
+            })
+    }
     function handleAddService() {
         const service = shopServices.find((s) => String(s.service_id) === pickedServiceId)
         if (!service) return
@@ -129,6 +154,7 @@ function NewAppointment() {
     function handleBack() {
         navigate(-1)
     }
+
     return(
         <div className="new-appointment">
             <NavMenu onBack={handleAllSalons} shops={shopsOwned} currShop={shopId} onShopChange={(shopId) => navigate(`/dashboard/${shopId}`)} />
@@ -323,7 +349,7 @@ function NewAppointment() {
                             <button type="button" className="new-appointment__button new-appointment__button--secondary" onClick={handleAllSalons}>
                                 Cancel
                             </button>
-                            <button type="submit" className="new-appointment__button new-appointment__button--primary">
+                            <button type="submit" className="new-appointment__button new-appointment__button--primary" onClick={handleSubmit}>
                                 Create appointment
                             </button>
                         </div>

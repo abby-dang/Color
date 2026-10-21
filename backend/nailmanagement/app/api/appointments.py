@@ -16,7 +16,7 @@ def create_appointment(request, shop_id):
             time = body.get("time")
             services = body.get("services")
             status = body.get("status", "pending")
-   
+            print(f"Creating appointment for client_id: {client_id}, shop_id: {shop_id}, notes: {notes}, services: {services}, status: {status}, date: {date}, time: {time}")
             appointment = appointments.create_appointment(client_id, shop_id, notes, services, status, date, time)
 
             return JsonResponse(appointment, safe = False)
