@@ -1,7 +1,8 @@
 import {useAuth} from '../../context/useAuth';
 import { useNavigate, useParams } from 'react-router-dom'
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import NavMenu from '../../components/NavMenu';
+import { searchClients } from '../../api/clientsApi';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import './css/NewAppointment.css'
@@ -11,17 +12,71 @@ function NewAppointment() {
     const {shopId} = useParams()
     const {shopsOwned} = useAuth()
     const [fields, setFields] = useState({
-        clientName: '',
+        clientFirstName: '',
+        clientLastName: '',
         clientPhone: '',
         clientEmail: '',
         //A Date object from the date picker (null until one is picked)
-        clientDate: null,
+        date: null,
         //A Date object from the time scroller; only its hours and minutes are used (null until one is picked)
-        clientTime: null,
+        time: null,
         services: [],
-        notes: ''
+        notes: '',
+        //Set when an existing client is picked from the name search; null means a new client
+        clientId: null
     })
-    
+    //Results of the name search, and the query they were for
+    const [clientMatches, setClientMatches] = useState({ query: '', results: [], error: null })
+    //True after "New client" is clicked, so the list stays closed until the name changes
+    const [matchesDismissed, setMatchesDismissed] = useState(false)
+
+    const nameQuery = `${fields.clientFirstName} ${fields.clientLastName}`.trim()
+
+    //Search existing clients while the name is typed. Waits 250ms after the last keystroke,
+    //and cancels the previous request so an older, slower response can't overwrite a newer one
+    useEffect(() => {
+        if (!nameQuery || fields.clientId) return
+
+        const controller = new AbortController()
+        const timer = setTimeout(() => {
+            searchClients(shopId, nameQuery, 5, controller.signal)
+                .then((results) => setClientMatches({ query: nameQuery, results, error: null }))
+                .catch((err) => {
+                    if (err.name !== 'AbortError') setClientMatches({ query: nameQuery, results: [], error: err.message })
+                })
+        }, 250)
+
+        return () => {
+            clearTimeout(timer)
+            controller.abort()
+        }
+    }, [shopId, nameQuery, fields.clientId])
+
+    const showMatches = nameQuery && !fields.clientId && !matchesDismissed &&
+        (clientMatches.results.length > 0 || clientMatches.error)
+
+    //Typing in either name field means it's no longer the client that was picked
+    function handleNameChange(key, value) {
+        setFields({...fields, [key]: value, clientId: null})
+        setMatchesDismissed(false)
+    }
+
+    function handlePickClient(client) {
+        setFields({
+            ...fields,
+            clientId: client.client_id,
+            clientFirstName: client.first_name ?? '',
+            clientLastName: client.last_name ?? '',
+            clientPhone: client.phone ?? '',
+            clientEmail: client.email ?? '',
+        })
+    }
+
+    function handleClearClient() {
+        setFields({...fields, clientId: null, clientFirstName: '', clientLastName: '', clientPhone: '', clientEmail: ''})
+        setMatchesDismissed(false)
+    }
+
     function handleAllSalons() {
         navigate(`/home`)
     }
@@ -48,10 +103,54 @@ function NewAppointment() {
                 <form className="new-appointment__form">
                     <section className="new-appointment__section" aria-labelledby="na-client">
                         <h2 id="na-client" className="new-appointment__heading">Client</h2>
-                        <label className="new-appointment__field">
-                            Name
-                            <input type="text" value = {fields.clientName} onChange={(e) => setFields({...fields, clientName: e.target.value})} name="name" autoComplete="name" placeholder="First and last name" required />
-                        </label>
+                        <div className="new-appointment__pair">
+                            <label className="new-appointment__field">
+                                First name
+                                <input type="text" value = {fields.clientFirstName} onChange={(e) => handleNameChange('clientFirstName', e.target.value)} name="first_name" autoComplete="given-name" placeholder="First name" required />
+                            </label>
+                            <label className="new-appointment__field">
+                                Last name
+                                <input type="text" value = {fields.clientLastName} onChange={(e) => handleNameChange('clientLastName', e.target.value)} name="last_name" autoComplete="family-name" placeholder="Last name" required />
+                            </label>
+                        </div>
+
+                        {showMatches && (
+                            <div className="new-appointment__matches" aria-live="polite">
+                                <div className="new-appointment__matches-header">
+                                    <span>Existing clients</span>
+                                    <button type="button" className="new-appointment__matches-dismiss" onClick={() => setMatchesDismissed(true)}>
+                                        New client
+                                    </button>
+                                </div>
+                                {clientMatches.error ? (
+                                    <p className="new-appointment__matches-error">Couldn't search clients: {clientMatches.error}</p>
+                                ) : (
+                                    <ul className="new-appointment__matches-list">
+                                        {clientMatches.results.map((client) => (
+                                            <li key={client.client_id}>
+                                                <button type="button" className="new-appointment__match" onClick={() => handlePickClient(client)}>
+                                                    <strong>{client.first_name} {client.last_name}</strong>
+                                                    <span>{[client.phone, client.email].filter(Boolean).join(' · ')}</span>
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
+
+                        {fields.clientId && (
+                            <p className="new-appointment__picked" role="status">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                                </svg>
+                                Booking for an existing client
+                                <button type="button" className="new-appointment__picked-clear" onClick={handleClearClient}>
+                                    Clear
+                                </button>
+                            </p>
+                        )}
                         <div className="new-appointment__pair">
                             <label className="new-appointment__field">
                                 Phone
@@ -70,8 +169,8 @@ function NewAppointment() {
                             <label className="new-appointment__field">
                                 Date
                                 <DatePicker
-                                    selected={fields.clientDate}
-                                    onChange={(date) => setFields({...fields, clientDate: date})}
+                                    selected={fields.date}
+                                    onChange={(date) => setFields({...fields, date: date})}
                                     name="date"
                                     dateFormat="EEEE, MMMM d"
                                     placeholderText="Pick a date"
@@ -85,8 +184,8 @@ function NewAppointment() {
                             <label className="new-appointment__field">
                                 Time
                                 <DatePicker
-                                    selected={fields.clientTime}
-                                    onChange={(time) => setFields({...fields, clientTime: time})}
+                                    selected={fields.time}
+                                    onChange={(time) => setFields({...fields, time: time})}
                                     name="time"
                                     showTimeSelect
                                     showTimeSelectOnly

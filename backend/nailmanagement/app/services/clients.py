@@ -1,3 +1,4 @@
+import re
 from nailmanagement.app.db.supabase_client import supabase
 from nailmanagement.app.services.db_helpers import is_authorized
 class Clients:
@@ -99,7 +100,58 @@ class Clients:
             print(f"Error searching for client")
             raise e
 
-    def update_client(self, uuid: str, shop_id: int, client_id: int, last_name: str = None, first_name: str = None, email: str = None, phone: str = None):
+    def search_clients_by_name(self, uuid: str, shop_id: int, search: str, limit: int = 10):
+        """
+        Searches a shop's clients by name, email or phone from one search string,
+        e.g. for a type-ahead box. Every word must match one of those fields, so
+        "rosa diaz" finds Rosa Diaz and "rosa@" finds her by email.
+
+        Args:
+            uuid (str): The user making the request
+            shop_id (int): The shop's ID
+            search (str): The text to search for (partial, case-insensitive)
+            limit (int): The most clients to return
+
+        Returns:
+            list: The matching client records, sorted by last then first name;
+                empty if the search has no words
+
+        Raises:
+            ValueError: if the user is not authorized
+            Exception: if the query fails
+        """
+        try:
+            if not is_authorized(uuid, shop_id):
+                raise ValueError("User not authorized")
+
+            #Commas, parentheses, quotes, backslashes, colons and * are PostgREST filter syntax, so drop them
+            words = re.sub(r'[,()"\\:*]', " ", search or "").split()
+            if not words:
+                return []
+
+            #One or(...) per word, all inside one and(...), so each word has to match some field
+            groups = [
+                f"or(first_name.ilike.*{word}*,last_name.ilike.*{word}*)"
+                for word in words
+            ]
+
+            response = (
+                self.supabase.table("clients")
+                .select("*")
+                .eq("shop_id", shop_id)
+                .or_(f"and({','.join(groups)})")
+                .order("last_name")
+                .order("first_name")
+                .limit(limit)
+                .execute()
+            )
+
+            return response.data
+        except Exception as e:
+            print(f"Error searching clients")
+            raise e
+
+    def update_client(self, uuid: str, shop_id: int, client_id: int,last_name: str = None, first_name: str = None, email: str = None, phone: str = None):
         """
         Updates a client's details. Only the fields provided are changed.
 

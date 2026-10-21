@@ -40,6 +40,20 @@ def get_client(request, shop_id):
 
             return JsonResponse({"Error": str(e)}, status = 400)
 
+def search_clients_by_name(request, shop_id):
+    if request.method == "GET":
+        try:
+            uuid = request.supabase_user.user.id
+            search = request.GET.get("q", "")
+            limit = int(request.GET.get("limit", 10))
+
+            response = clients.search_clients_by_name(uuid, shop_id, search, limit=limit)
+
+            return JsonResponse(response, safe = False)
+
+        except Exception as e:
+            return JsonResponse({"Error": str(e)}, status = 400)
+
 @csrf_exempt
 def update_client(request, shop_id, client_id):
     if request.method == "PUT":

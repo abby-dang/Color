@@ -23,7 +23,7 @@ from nailmanagement.app.api.auth import sign_in, sign_out, complete_invite
 from nailmanagement.app.api.shops import add_shop_skill, get_shop_info, get_owner_shops, get_shop_commission_total, get_shop_skills, remove_shop_skill, update_shop_info, get_shop_appointments, add_new_tech, get_tech_attendance_count, register as shop_register
 from nailmanagement.app.api.skills import add_skill, get_skills, get_skills_by_name
 from nailmanagement.app.api.techs import add_tech_skills, clock_out_tech, generate_new_pin, get_tech_attendance, get_tech_shops, clock_in_tech, remove_tech_skill, verify_tech_pin
-from nailmanagement.app.api.clients import create_new_client, get_client, update_client
+from nailmanagement.app.api.clients import create_new_client, get_client, search_clients_by_name, search_clients_by_name, update_client
 BASE_URL = "api"
 AUTH_BASE_URL = f"{BASE_URL}/auth"
 SHOP_BASE_URL = f"{BASE_URL}/shops"
@@ -87,5 +87,6 @@ urlpatterns = [
     #clients
     path(f"{CLIENT_BASE_URL}/create/", create_new_client),
     path(f"{CLIENT_BASE_URL}/get/", get_client),
+    path(f"{CLIENT_BASE_URL}/search/name/", search_clients_by_name),
     path(f"{CLIENT_BASE_URL}/update/<int:client_id>/", update_client)
     ]
