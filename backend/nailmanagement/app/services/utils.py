@@ -15,7 +15,7 @@ def valid_phone(phone: str) -> bool:
     return bool(re.match(r"^\d{10}$", cleaned))
 
 def valid_email(email: str) -> bool:
-    validEmail = re.match("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email)
+    validEmail = re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email)
     return validEmail
 def valid_weekdays(days: str) -> bool:
     validSet = {"s","m","t","w","th","f","sat", ""}
@@ -94,23 +94,33 @@ def convert_time(time: str) -> str:
     Converts a time string to %H:%M format
 
     Args:
-        time (str): time string to convert
+        time (str): time string to convert (e.g. "14:00", "7:00PM", "7:00 pm", "7PM")
 
     Returns:
         str: time in %H:%M format
-    
+
     Raises:
         ValueError: if time format is invalid
     """
-    try:
-        converted = datetime.strptime(time, "%H:%M:%S").strftime("%H:%M")
-        return converted
-    except ValueError:
+    formats = [
+        "%H:%M:%S",     # 14:00:00
+        "%H:%M",        # 14:00
+        "%I:%M:%S%p",   # 7:00:00PM
+        "%I:%M%p",      # 7:00PM
+        "%I%p",         # 7PM
+    ]
+
+    # remove spaces so "7:00 PM" matches "7:00PM"
+    cleaned = time.strip().replace(" ", "")
+
+    for fmt in formats:
         try:
-            converted = datetime.strptime(time, "%H:%M").strftime("%H:%M")
+            converted = datetime.strptime(cleaned, fmt).strftime("%H:%M")
             return converted
         except ValueError:
-            raise ValueError(f"Invalid time format: {time}")
+            continue
+
+    raise ValueError(f"Invalid time format: {time}")
 
 def convert_date(date: str) -> str:
     """
