@@ -1,21 +1,24 @@
 from nailmanagement.app.db.supabase_client import supabase
 from nailmanagement.app.services.utils import generate_tech_pin, hash_pin, verify_date_format, verify_pin
-from nailmanagement.app.services.db_helpers import get_user_id, get_owner_id, is_tech
+from nailmanagement.app.services.db_helpers import get_user_id, get_owner_id, is_tech, is_owner
 from datetime import datetime, timezone, timedelta
 class Techs:
+    def __init__(self):
+        self.supabase = supabase
 
     def register_tech(self, shop_id: int, user_id: int, commission_rate: int):
         """
-        Registers a tech for a specific shop by inserting the tech information into the database table
-        
+        Registers a tech for a specific shop by generating a pin and inserting the tech information into the database table.
+        Does nothing if the user is already a tech for the shop
+
         Args:
             shop_id (int): The ID of the shop
             user_id (int): The ID of the tech user
             commission_rate (int): The commission rate for the tech
-                
+
         Returns:
-            dict: Newly registered tech record
-        
+            APIResponse: The response from the database insert operation, or None if the tech is already registered
+
         Raises:
             Exception: If there is an error during the registration process
         """
@@ -54,63 +57,23 @@ class Techs:
             print(f"Error registering tech for shop {shop_id}")
             raise e
 
-    def verify_pin(self, uuid: str, shop_id: int, pin: str) -> bool:
-        """
-        Verifies the provided pin for a specific tech user in a specific shop by comparing it with the stored pin hash in the database
-        
-        Args:
-            uuid (str): The ID of the tech user
-            shop_id (int): The ID of the shop
-            pin (str): The pin to verify
-
-        Returns:
-            bool: True if the pin is valid, False otherwise
-
-        Raises:
-            ValueError: If the tech user is not found or the pin is invalid
-        """
-        try:
-            user_id = get_user_id(uuid)
-            if user_id == -1:
-                raise ValueError("User not found")
-            
-            if is_tech(user_id, shop_id) is False:
-                raise ValueError("User is not a tech for this shop")
-
-            data = (
-                    supabase.table("techs")
-                    .select("pin_hash")
-                    .eq("shop_id", shop_id)
-                    .eq("user_id", user_id)
-                    .execute().data[0]
-                )
-            
-            if data['pin_hash'] is None:
-                raise ValueError("Tech does not have a pin set")
-
-            verified = verify_pin(pin, data['pin_hash'])
-
-            return verified
-
-        except Exception as e:
-            print(f"Error verifying pin for tech {uuid} in shop {shop_id} : {e}")
-            raise e
-        
+    
     def generate_new_pin(self, uuid: str, shop_id: int, current_pin: str = None):
         """
-        Generates a new pin for a specific tech user in a specific shop
-        
+        Generates a new pin for a specific tech user in a specific shop and stores its hash in the database.
+        If the tech already has a pin, the current pin must be provided and correct
+
         Args:
             uuid (str): The UUID of the tech user
             shop_id (int): The ID of the shop
-            pin (str): The new pin
-            current_pin (str, optional): The current pin for verification
+            current_pin (str, optional): The tech's current pin, required if a pin is already set
 
         Returns:
-            dict: The response from the database update operation
+            APIResponse: The response from the database update operation
 
         Raises:
-            ValueError: If the tech user is not found or the pin is invalid
+            ValueError: If the user is not found, the user is not a tech for the shop, or the current pin is incorrect
+            Exception: If there is an error during the update process
         """
         try:
             user_id = get_user_id(uuid)
@@ -157,14 +120,15 @@ class Techs:
     def get_tech_shops(self, uuid: str):
         """
         Retrieves the shops associated with a specific tech user by querying the database table
-        
+
         Args:
             uuid (str): The UUID of the tech user
-            
+
         Returns:
-            list: List of shops associated with the tech user
-            
+            list: List of dicts with shop_id, commission_rate and the shop name, or an empty list if the tech has no shops
+
         Raises:
+            ValueError: If the user is not found
             Exception: If there is an error during the retrieval process
         """
         try:
@@ -189,89 +153,81 @@ class Techs:
             print(f"Error retrieving shops for tech {uuid}")
             raise e
 
-    def clock_in_tech(self, uuid: str, shop_id: int, pin: str):
+    def clock_in_tech(self, uuid: str, tech_id: int, shop_id: int, pin: str):
         """
-        Signs in a tech user for a specific shop by verifying the provided pin
-        
+        Clocks in a tech for a specific shop by verifying the tech's pin and inserting a check-in record into the database.
+        The priority score is the number of techs already clocked in today, so earlier techs get a lower score
+
         Args:
-            uuid (str): The UUID of the tech user
+            uuid (str): The UUID of the shop owner
+            tech_id (int): The ID of the tech clocking in
             shop_id (int): The ID of the shop
-            pin (str): The pin to verify
+            pin (str): The pin entered by the tech
 
         Returns:
-            bool: True if the sign-in is successful, False otherwise
+            APIResponse: The response from the database insert operation
 
         Raises:
-            ValueError: If the tech user is not found or the pin is invalid
+            ValueError: If the user does not own the shop, the tech is not found in the shop, the pin is incorrect, or the tech is already clocked in today
+            Exception: If there is an error during the clock-in process
         """
         try:
-            user_id = get_user_id(uuid)
+            if not is_owner(uuid, shop_id): #correct shop if the uuid is the owner_id
+                raise ValueError("Incorrect shop")
 
-            if user_id == -1:
-                raise ValueError("User not found")
+            if not self.__verify_tech_by_pin(tech_id, shop_id, pin):
+                raise ValueError("Incorrect pin")
+            
+            current = datetime.now(timezone.utc)
+            now = current.isoformat()
 
-            if not is_tech(user_id, shop_id):
-                raise ValueError("User is not a tech for this shop")
+            records = self.__get_techs_attendance(shop_id, current.date().isoformat()) #get the records to calculate priority score and check attendance
+            if any(r["tech_id"] == tech_id for r in records):
+                raise ValueError("Tech is already in the record")
+            
+            priority_score = len(records)
 
-            data = (
-                supabase.table("techs")
-                .select("pin_hash, tech_id")
-                .eq("shop_id", shop_id)
-                .eq("user_id", user_id)
-                .execute().data[0]
+            response = (
+                supabase.table("tech_attendance")
+                .insert({
+                    "tech_id": tech_id,
+                    "shop_id": shop_id,
+                    "check_in": now,
+                    "priority_score": priority_score
+                })
+                .execute()
             )
 
-            now = datetime.now(timezone.utc).isoformat()
-            if verify_pin(pin, data['pin_hash']):
-                response = (
-                    supabase.table("tech_attendance")
-                    .insert({
-                        "tech_id": data["tech_id"],
-                        "shop_id": shop_id,
-                        "check_in": now
-                    })
-                    .execute()
-                )
-            else:
-                raise ValueError("Invalid pin")
-            
             return response
 
         except Exception as e:
-            print(f"Error signing in tech {user_id} for shop {shop_id} : {e}")
+            print(f"Error signing in tech {tech_id} for shop {shop_id} : {e}")
             raise e
 
-    def clock_out_tech(self, uuid: str, shop_id: int):
+    def clock_out_tech(self, uuid: str, tech_id: int, shop_id: int, pin: str):
         """
-        Signs out a tech user for a specific shop by updating the check-out time in the database
-        
+        Clocks out a tech for a specific shop by verifying the tech's pin and setting the check-out time on the tech's latest attendance record
+
         Args:
-            uuid (str): The UUID of the tech user
-            shop_id (int): The ID of the shop   
+            uuid (str): The UUID of the shop owner
+            tech_id (int): The ID of the tech clocking out
+            shop_id (int): The ID of the shop
+            pin (str): The pin entered by the tech
 
         Returns:
-            dict: The response from the database update operation
+            APIResponse: The response from the database update operation
+
         Raises:
-            ValueError: If the tech user is not found or there is no active check-in record
+            ValueError: If the user does not own the shop, the tech is not found in the shop, the pin is incorrect, the tech has no attendance record, or the tech is already clocked out
+            Exception: If there is an error during the clock-out process
         """
         try:
-            user_id = get_user_id(uuid)
+            if not is_owner(uuid, shop_id):
+                raise ValueError("Incorrect shop")
 
-            if user_id == -1:
-                raise ValueError("User not found")
-
-            if not is_tech(user_id, shop_id):
-                raise ValueError("User is not a tech for this shop")
-
-            data = (
-                supabase.table("techs")
-                .select("tech_id")
-                .eq("shop_id", shop_id)
-                .eq("user_id", user_id)
-                .execute().data[0]
-            )
-
-            tech_id = data["tech_id"]
+            if not self.__verify_tech_by_pin(tech_id, shop_id, pin):
+                raise ValueError("Incorrect pin")
+            
 
             # Get the latest check-in record for the tech
             attendance_record = (
@@ -286,14 +242,18 @@ class Techs:
 
             if not attendance_record:
                 raise ValueError("No active check-in record found for this tech")
-
+            
             attendance_record = attendance_record[0]
-
+            if attendance_record["check_out"]:
+                raise ValueError("Already clocked out")
+            
             now = datetime.now(timezone.utc).isoformat()
             # Update the check-out time
             response = (
                 supabase.table("tech_attendance")
-                .update({"check_out": now})
+                .update({
+                    "check_out": now,
+                })
                 .eq("attendance_id", attendance_record["attendance_id"])
                 .execute()
             )
@@ -301,7 +261,7 @@ class Techs:
             return response
 
         except Exception as e:
-            print(f"Error signing out tech {user_id} for shop {shop_id} : {e}")
+            print(f"Error signing out tech: {e}")
             raise e
 
 
@@ -312,13 +272,14 @@ class Techs:
         Args:
             uuid (str): The UUID of the tech user
             shop_id (int): The ID of the shop
-            date (str): The date for which to retrieve attendance records, YYYY-MM-DD format. If None, retrieves records for the current date.
+            date (str, optional): The date for which to retrieve attendance records, YYYY-MM-DD format. If None, retrieves records for the current UTC date
 
         Returns:
-            list: List of attendance records for the tech user in the shop on the specified date
+            list: List of attendance records for the tech user in the shop on the specified date, or an empty list if there are none
 
         Raises:
-            ValueError: If the tech user is not found or there are no attendance records
+            ValueError: If the user is not found, the user is not a tech for the shop, or the date format is invalid
+            Exception: If there is an error during the retrieval process
         """
         try:
             user_id = get_user_id(uuid)
@@ -375,10 +336,11 @@ class Techs:
             skill_ids (list): List of skill IDs to add to the tech user
 
         Returns:
-            dict: The response from the database insert operation
+            APIResponse: The response from the database insert operation
 
         Raises:
-            ValueError: If the tech user is not found or there is an error during the insertion process
+            ValueError: If the user is not found or the user is not a tech for the shop
+            Exception: If there is an error during the insertion process
         """
         try:
             user_id = get_user_id(uuid)
@@ -417,6 +379,18 @@ class Techs:
     def remove_tech_skill(self, uuid: str, shop_id: int, skill_id: int):
         """
         Removes a skill from a specific tech user in a specific shop by deleting the skill information from the database table
+
+        Args:
+            uuid (str): The UUID of the tech user
+            shop_id (int): The ID of the shop
+            skill_id (int): The ID of the skill to remove
+
+        Returns:
+            APIResponse: The response from the database delete operation
+
+        Raises:
+            ValueError: If the user is not found or the user is not a tech for the shop
+            Exception: If there is an error during the deletion process
         """
         try:
             user_id = get_user_id(uuid)
@@ -454,16 +428,16 @@ class Techs:
 
     def get_tech_profile(self, tech_id: int):
         """
-        Retrieves a tech's profile.
+        Retrieves a tech's profile
 
         Args:
-            tech_id (int): The tech's ID
+            tech_id (int): The ID of the tech
 
         Returns:
             dict: The tech's first_name, last_name, email and phone
 
         Raises:
-            Exception: if the tech is not found or the query fails
+            Exception: If the tech is not found or the query fails
         """
         try:
             user_profile = (
@@ -477,5 +451,74 @@ class Techs:
         except Exception as e: 
             print(f"Error retrieving tech profile")
             raise e
+
+
+    def __verify_tech_by_pin(self, tech_id: int, shop_id: int, pin: str) -> bool:
+        """
+        Verifies the provided pin for a specific tech in a specific shop by comparing it with the stored pin hash in the database
+
+        Args:
+            tech_id (int): The ID of the tech
+            shop_id (int): The ID of the shop
+            pin (str): The pin entered by the tech
+
+        Returns:
+            bool: True if the pin is correct, False otherwise
+
+        Raises:
+            ValueError: If the tech is not found in the shop
+            Exception: If there is an error during the retrieval process
+        """
+        try:
             
-    
+            data = (
+                self.supabase.table("techs")
+                .select("pin_hash")
+                .eq("shop_id", shop_id)
+                .eq("tech_id", tech_id)
+                .execute()
+            )
+            if not data.data:
+                raise ValueError("Tech not found")
+
+            if not verify_pin(pin, data.data[0]["pin_hash"]): #verifies pin with the input in the first param and the hashed in the second
+                return False
+            
+            return True
+
+        except Exception as e:
+            print(f"Error verifying tech")
+            raise e
+        
+    def __get_techs_attendance(self, shop_id: int, date: str) -> list:
+        """
+        Retrieves the attendance records of all techs in a specific shop on a specific date
+
+        Args:
+            shop_id (int): The ID of the shop
+            date (str): The date to retrieve attendance records for, YYYY-MM-DD format
+
+        Returns:
+            list: List of attendance records for the shop on the specified date, or an empty list if there are none
+
+        Raises:
+            Exception: If there is an error during the retrieval process
+        """
+        try:
+            # Get attendance records for the tech on the specified date
+            date_start = f"{date}T00:00:00Z"
+            date_end = f"{date}T23:59:59Z"
+
+            attendance_records = (
+                self.supabase.table("tech_attendance")
+                .select("*")
+                .eq("shop_id", shop_id)
+                .gte("check_in", date_start)
+                .lte("check_in", date_end)
+                .execute().data
+            )
+
+            return attendance_records
+        except Exception as e:
+            print(f"Error retrieving techs attendance")
+            raise e
