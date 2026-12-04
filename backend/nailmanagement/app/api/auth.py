@@ -13,11 +13,11 @@ def register(request):
             body = json.loads(request.body)
             email = body["email"]
             password = body["password"]
-            firstName = body["firstName"]
-            lastName = body["lastName"]
+            first_name = body["firstName"]
+            last_name = body["lastName"]
             phone = body["phone"]
             
-            response = auth.sign_up(email, firstName, lastName, phone, password = password)
+            response = auth.sign_up(first_name, last_name, phone, email, password)
 
             if response is None:
                 return JsonResponse({"Error": "Registration failed"}, status=400)
@@ -25,7 +25,10 @@ def register(request):
             return JsonResponse({
                 "userID": str(response["user_id"]),
                 "firstName": response["first_name"],
-                "lastName": response["last_name"]
+                "lastName": response["last_name"],
+                "email": response["email"],
+                "phone": response["phone"],
+                "created_at": str(response["created_at"])
             })
         
         except Exception as e:
@@ -75,8 +78,6 @@ def sign_in(request):
 
             response = auth.login(email, password)
             return JsonResponse({
-                "id": str(response["user"].id),
-                "user_id": response["profile"]["user_id"],
                 "email": response["user"].email,
                 "first_name": response["profile"]["first_name"],
                 "last_name": response["profile"]["last_name"],

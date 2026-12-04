@@ -2,24 +2,32 @@ from nailmanagement.app.db.supabase_client import supabase
 import re
 from nailmanagement.app.services.utils import valid_phone, valid_email, valid_password
 class UserAuthentication:
-
-    def sign_up(self, email: str, firstName: str, lastName: str, phone: str, uuid: str = None, password: str = None) -> dict:
+    def __init__(self):
+        self.supabase = supabase
+    def sign_up(self, first_name: str, last_name: str, phone: str, email: str, password: str, uuid = None) -> dict:
         """
-        Registers new user with Supabase Auth and inserts their information into users table
+        Registers a new user and inserts their profile into the users table.
+
+        If uuid is None, creates the account in Supabase Auth first and uses the new auth
+        user's id. If uuid is given (invited user already in Supabase Auth), skips account
+        creation and the password check, and only inserts the profile row.
 
         Args:
-            email (str): User's email
-            password (str): User's password
-            firstName (str): User's first name
-            lastName (str): User's last name
-            phone (str): User's phone
-            uuid (str, optional): existing UUID for invited users
+            first_name (str): User's first name
+            last_name (str): User's last name
+            phone (str): User's phone number
+            email (str): User's email (format: email@example.com)
+            password (str): User's password; must meet valid_password requirements.
+                Ignored when uuid is given.
+            uuid (str, optional): Existing Supabase Auth user id for invited users. Defaults to None.
 
         Returns:
-            dict: Newly created user record or None if validation fails
-        
+            dict: Newly created row from the users table
+
         Raises:
-            Exception: If database insert fails
+            ValueError: If the phone is invalid, or (when uuid is None) the password is invalid
+                or Supabase Auth fails to create the user
+            Exception: If the insert into the users table fails
         """
         
         #PHONE CHECK
@@ -30,8 +38,7 @@ class UserAuthentication:
         #REGISTERS AUTHENTICATION TO SUPABASE
             if password is None or not valid_password(password):
                 raise ValueError("Password does not meet requirements")
-            if not valid_email(email):
-                raise ValueError("Email is not in the correct format")
+            #TODO: validate email through email
             
             auth = supabase.auth.sign_up(
                 {
@@ -49,7 +56,7 @@ class UserAuthentication:
         try: 
             response = (
                 supabase.table("users")
-                .insert({"uuid": uuid, "email": email, "first_name": firstName, "last_name": lastName, "phone": phone, "is_active": True})
+                .insert({"uuid": uuid, "email": email, "first_name": first_name, "last_name": last_name, "phone": phone})
                 .execute()
             )
             return response.data[0]
@@ -125,28 +132,28 @@ class UserAuthentication:
         )
 
 
-    def update_user_password(self, new_password: str):
-        """
-        Updates user's password 
+    # def update_user_password(self, new_password: str):
+    #     """
+    #     Updates user's password 
 
-        Returns:
-            UserResponse: Supabase user data object
-        """
-        if not valid_password(new_password):
-            raise ValueError("Password does not meet requirements")
+    #     Returns:
+    #         UserResponse: Supabase user data object
+    #     """
+    #     if not valid_password(new_password):
+    #         raise ValueError("Password does not meet requirements")
         
-        try:
+    #     try:
 
-            response = supabase.auth.update_user(
-                {"password": new_password}
-            )
+    #         response = supabase.auth.update_user(
+    #             {"password": new_password}
+    #         )
 
-            return response
+    #         return response
         
-        except Exception as e:
+    #     except Exception as e:
 
-            print("Updating user unsuccessful")
+    #         print("Updating user unsuccessful")
 
-            raise e
+    #         raise e
         
     
