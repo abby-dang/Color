@@ -13,36 +13,30 @@ def register(request):
 
         try: 
             body = json.loads(request.body)
-    
-            address = body["address"]
-            phone = body["phone"]
-            open_t = body["open_t"]
-            close_t = body["close_t"]
-            pin = body["pin"]
-            email = body["email"]
-            name = body["name"]
-            close_d = body["close_d"]
-            open_d = body["open_d"]
 
-            response = shops.register_shop(name, phone, pin, address, open_t, close_t, email, close_d, open_d, uuid)
+            name = body["name"]
+            phone = body["phone"]
+            address = body["address"]
+            email = body["email"]
+            business_hours = body["business_hours"]
+            pin = body["pin"]
+            timezone = body["timezone"]
+
+            response = shops.register_shop(uuid, name, phone, address, email, business_hours, pin, timezone)
 
             if response is None:
                 return JsonResponse({"Error": "Shop registration failed"}, status = 400)
 
             return JsonResponse({
-                "shopid": str(response["shop_id"]),
+                "shop_id": str(response["shop_id"]),
                 "name": str(response["name"]),
                 "owner": str(response["owner_id"]),
                 "address": str(response["address"]),
                 "phone": str(response["phone"]),
                 "email": str(response["email"]),
-                "open_t": str(response["open_t"]),
-                "close_t": str(response["close_t"]),
-                "close_d": str(response["close_d"]),
-                "open_d": str(response["open_d"])
             })
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status = 400)
+            return JsonResponse({"Error": str(e)}, status = 400)
         
 def get_owner_shops(request, owner_id):
 

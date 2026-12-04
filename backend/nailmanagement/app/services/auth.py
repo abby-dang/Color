@@ -40,7 +40,7 @@ class UserAuthentication:
                 raise ValueError("Password does not meet requirements")
             #TODO: validate email through email
             
-            auth = supabase.auth.sign_up(
+            auth = self.supabase.auth.sign_up(
                 {
                     "email": email, #format: email@example.com
                     "password": password
@@ -55,7 +55,7 @@ class UserAuthentication:
         #ADD ACCOUNT TO TABLE
         try: 
             response = (
-                supabase.table("users")
+                self.supabase.table("users")
                 .insert({"uuid": uuid, "email": email, "first_name": first_name, "last_name": last_name, "phone": phone})
                 .execute()
             )
@@ -84,7 +84,7 @@ class UserAuthentication:
         """
         try:
 
-            response = supabase.auth.sign_in_with_password(
+            response = self.supabase.auth.sign_in_with_password(
                 {
                     "email": email,
                     "password": password
@@ -94,7 +94,7 @@ class UserAuthentication:
                 raise ValueError("Error signing in")
 
             profile = (
-                supabase.table("users")
+                self.supabase.table("users")
                 .select("user_id", "email", "first_name", "last_name", "phone")
                 .eq("uuid", response.user.id)
                 .execute()
@@ -124,7 +124,7 @@ class UserAuthentication:
         """
             Prompts Supabase to send an reset email to user with URL to reset password page
         """
-        supabase.auth.reset_password_for_email(
+        self.supabase.auth.reset_password_for_email(
             email,
             {
                 "redirect_to":"" #TODO: ADD REDIRECT URL

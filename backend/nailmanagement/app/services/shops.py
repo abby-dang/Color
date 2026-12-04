@@ -1,77 +1,77 @@
 from nailmanagement.app.db.supabase_client import supabase
 import time
-from nailmanagement.app.services.utils import convert_date, hash_pin, verify_pin, valid_phone, valid_email, valid_weekdays, verify_date_format, convert_date_time
+from nailmanagement.app.services.utils import convert_date, hash_pin, verify_pin, valid_phone, valid_weekdays, verify_date_format, convert_date_time, convert_time
 from nailmanagement.app.services.db_helpers import get_user_id, get_owner_id, is_owner, is_tech, is_user
 from nailmanagement.app.services.techs import Techs
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
+
 class Shops:
     def __init__(self):
         self.supabase = supabase
     #EDITING SHOP INFO
-    def register_shop(self, name: str, phone: str, pin: str, address: str, open_t: time, close_t: time, email: str, close_d: str, open_d: str, uuid: str):
+    def register_shop(self, uuid: str, name: str, phone: str, address: str, email: str, business_hours: list, pin: str, shop_tz: str):
         """
-        Registers shop by inserting shop information into the database table
+        Registers a new shop owned by the user and inserts its business hours.
 
         Args:
-            name (str): Shop name
-            phone (str): Shop contact phone number
-            pin (str): Shop pin for authorization to insert information
-            address (str): The physical address of the shop
-            open_t (time): When the shop opens
-            close_t (time): When the shop closes
-            email (str): Shop contact email
-            close_d (str): a string of abbreviated days separated by commas when the shop is closed
-            open_d (str): a string of abbreviated days separated by commas when the shop is open
-            uuid (str): the owner's UUID
-        
+            uuid (str): Supabase Auth id of the user registering the shop (becomes the owner)
+            name (str): Shop name, at most 100 characters
+            phone (str): Shop phone number
+            address (str): Shop address
+            email (str): Shop email
+            business_hours (list): One dict per open day, each with "day" (weekday name),
+                "open" and "close" (times accepted by convert_time)
+            pin (str): 5-digit shop PIN; stored hashed with bcrypt
+            shop_tz (str): IANA timezone name, e.g. "America/New_York"
+
         Returns:
-            dict: Newly registered shop record 
-        
-        Raises: 
-            ValueError: If the user already exists
-            Exception: If database insert fails
+            dict: Newly created row from the shops table
+
+        Raises:
+            ValueError: If the user is not found, the name is too long, or the phone, PIN,
+                timezone or a weekday is invalid
+            Exception: If the shop or business hours insert fails; if the shop row was
+                already created, it is deleted before the exception is re-raised
         """
-        if not is_user(uuid):
-            raise ValueError("User not found")
-        #CHECK NAME
-        if len(name) > 100:
-            raise ValueError("Name of shop is too long")
-        
-        #CHECK PHONE NUMBER
 
-        if not valid_phone(phone):
-            raise ValueError("Phone number incorrect format")
-        
-        if len(pin) != 5:
-            raise ValueError("PIN must be exactly 5 digits")
+        self.__validify_shop_registration(uuid, name, phone, pin, shop_tz)
 
-        if not valid_email(email):
-            raise ValueError("Email is in the incorrect format")
-
-        if len(close_d) > 16 or len(open_d) > 16:
-            raise ValueError("Invalid input")
-
-        if not valid_weekdays(open_d) or not valid_weekdays(close_d):
-            raise ValueError("Invalid days for closing or opening days")
+        for hours in business_hours:
+            if not (valid_weekdays(hours["day"])):
+                raise ValueError("Weekday is not recognized")
         
         hashed_pin = hash_pin(pin)
-       
+        shop = None
 
         try:
             user_id = get_user_id(uuid)
-            response = (
-                supabase.table("shops")
-                .insert({"name": name, "phone": phone, "pin": hashed_pin, "address": address, "open_t": open_t, "close_t": close_t, "email": email, "close_d": close_d, "open_d": open_d, "owner_id": user_id})
-                .execute()
-                )
-            
-            return response.data[0]
-        except Exception as e:
-        
-            print("Error registering shop")
 
+            shop = (
+                self.supabase.table("shops")
+                .insert({"name": name, "phone": phone, "pin": hashed_pin, "address": address, "email": email, "owner_id": user_id, "tz": shop_tz})
+                .execute()
+            )
+
+            for hours in business_hours:
+                hours["shop_id"] = shop.data[0]["shop_id"]
+                hours["open"] = convert_time(hours["open"])
+                hours["close"] = convert_time(hours["close"])
+
+            self.__insert_business_hours(business_hours)
+
+            return shop.data[0]
+        
+        except Exception as e:
+            if shop is not None:
+                shop_id = shop.data[0]["shop_id"]
+                try:
+                    self.supabase.table("shops").delete().eq("shop_id", shop_id).execute()
+                except Exception as cleanup_error:
+                    print(f"Cleanup failed for shop {shop_id}: {cleanup_error}")
+            print(f"Error registering shop: {e}")
             raise e
+
     #VIEWABLE TO OWNER
     def get_owner_shops(self, uuid: str, ownerID: int) -> list:
         """
@@ -539,7 +539,7 @@ class Shops:
             print(f"Error retrieving tech attendance for shop {shopID} on {day}")
             raise e
 
-#TODO: TEST THIS METHOD
+    #TODO: TEST THIS METHOD
     def get_priority_queue(self, uuid: str, shop_id: int, date: str, shop_tz: str) -> list:
         """
         Retrieves the tech priority queue for a shop on a given day, ordered by priority score
@@ -588,3 +588,64 @@ class Shops:
         
         except Exception as e:
             raise e
+
+    def __insert_business_hours(self, business_hours: list):
+        """
+        Inserts a shop's business hours into the business_hours table.
+
+        Args:
+            business_hours (list): One dict per open day, each with "shop_id", "day",
+                "open" and "close" already set and converted
+
+        Returns:
+            APIResponse: Supabase response from the insert
+
+        Raises:
+            Exception: If the insert fails
+        """
+        shop_business_hours = (
+            self.supabase.table("business_hours")
+            .insert(business_hours)
+            .execute()
+        )
+
+        return shop_business_hours
+
+    def __validify_shop_registration(self, uuid: str, name: str, phone: str, pin: str, shop_tz: str) -> bool:
+        """
+        Validates the input for register_shop.
+
+        Args:
+            uuid (str): Supabase Auth id of the user registering the shop
+            name (str): Shop name, at most 100 characters
+            phone (str): Shop phone number
+            pin (str): Shop PIN, exactly 5 digits
+            shop_tz (str): IANA timezone name, e.g. "America/New_York"
+
+        Returns:
+            bool: True if every check passes
+
+        Raises:
+            ValueError: If the user is not found, the name is too long, or the phone,
+                PIN or timezone is invalid
+        """
+
+        if not is_user(uuid):
+            raise ValueError("User not found")
+        #CHECK NAME
+        if len(name) > 100:
+            raise ValueError("Name of shop is too long")
+        
+        #CHECK PHONE NUMBER
+        if not valid_phone(phone):
+            raise ValueError("Incorrect phone number format")
+        
+        if len(pin) != 5 or not pin.isdigit():
+            raise ValueError("PIN must be exactly 5 digits")
+
+        if shop_tz not in available_timezones():
+            raise ValueError("Timezone not recognized")
+
+        return True
+        
+            

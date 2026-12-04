@@ -17,16 +17,11 @@ def valid_phone(phone: str) -> bool:
 def valid_email(email: str) -> bool:
     validEmail = re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email)
     return validEmail
-def valid_weekdays(days: str) -> bool:
-    validSet = {"s","m","t","w","th","f","sat", ""}
-    cleaned = days.replace(" ", "")
-    splitDays = cleaned.split(",")
 
-    for d in splitDays:
-        if not (d in validSet):
-            return False
+def valid_weekdays(day: str) -> bool:
+    VALID_WEEKDAYS = {"monday","tuesday","wednesday","thursday","friday","saturday","sunday"}
+    return day.strip().lower() in VALID_WEEKDAYS
 
-    return True
 
 def valid_password(password: str) -> bool:
     """
