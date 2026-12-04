@@ -4,8 +4,10 @@ from nailmanagement.app.services.utils import convert_date, hash_pin, verify_pin
 from nailmanagement.app.services.db_helpers import get_user_id, get_owner_id, is_owner, is_tech, is_user
 from nailmanagement.app.services.techs import Techs
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 class Shops:
-
+    def __init__(self):
+        self.supabase = supabase
     #EDITING SHOP INFO
     def register_shop(self, name: str, phone: str, pin: str, address: str, open_t: time, close_t: time, email: str, close_d: str, open_d: str, uuid: str):
         """
@@ -537,4 +539,52 @@ class Shops:
             print(f"Error retrieving tech attendance for shop {shopID} on {day}")
             raise e
 
-    
+#TODO: TEST THIS METHOD
+    def get_priority_queue(self, uuid: str, shop_id: int, date: str, shop_tz: str) -> list:
+        """
+        Retrieves the tech priority queue for a shop on a given day, ordered by priority score
+
+        Args:
+            uuid (str): user identification
+            shop_id (int): shop identification number
+            date (str): e.g. "2026-09-20" or "09/20/2026"
+            shop_tz(str): shop timezone
+        Returns:
+            list: tech attendance records sorted by ascending priority_score. Each record
+                contains tech_id, turns, status, the tech's user info (user_id, first_name,
+                last_name), and the tech's skill names
+
+        Raises:
+            ValueError: if the user is not the shop owner
+            ValueError: if the date is in an invalid format
+            Exception: if query fails
+        """
+        #check if owner
+        #check list by ascending
+        try:
+            if not is_owner(uuid, shop_id):
+                raise ValueError("Incorrect shop")
+
+            if not verify_date_format(date):
+                date = convert_date(date)
+ 
+            #TODO: CONVERT DATE STORAGE TO LOCAL TIME
+            tz = ZoneInfo(shop_tz)
+            date_start = convert_date_time(date, "00:00").replace(tzinfo = tz)
+            date_end = convert_date_time(date, "23:59:59").replace(tzinfo = tz)
+
+            response = (
+                self.supabase.table("tech_attendance")
+                .select("tech_id, turns, status, techs(users(user_id, first_name, last_name), tech_skills(skills(name)))")
+                .eq("shop_id", shop_id)
+                .gte("check_in", date_start.isoformat())
+                .lte("check_in", date_end.isoformat())
+                .is_("check_out", "null")
+                .order("priority_score")
+                .execute()
+            )
+
+            return response.data
+        
+        except Exception as e:
+            raise e
